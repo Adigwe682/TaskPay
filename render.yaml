@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: taskpay-api
+    env: node
+    rootDir: Backend
+    buildCommand: npm install
+    startCommand: npm start
+    plan: free
+    envVars:
+      - key: UNLOCK_DAYS
+        value: "31"
+      - key: MIN_WITHDRAWAL_KOBO
+        value: "500000"
+      # Set these in the Render dashboard (secret: true):
+      #   MONGO_URI      - copy from Backend/.env (taskpay_db)
+      #   JWT_SECRET     - copy from Backend/.env
+      #   OFFERWALL_SECRET - generate later when offerwall goes live
