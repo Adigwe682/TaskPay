@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wallet — TaskPay</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: { colors: { brand: { 50:'#ecfdf5',100:'#d1fae5',500:'#10b981',600:'#059669',700:'#047857' } } } } };
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800">
+  <div id="toast" class="hidden"></div>
+
+  <header class="bg-white border-b border-slate-100 sticky top-0 z-40">
+    <div class="max-w-5xl mx-auto px-5 h-16 flex items-center justify-between">
+      <a href="dashboard.html" class="flex items-center gap-2 font-bold">
+        <span class="w-8 h-8 rounded-lg bg-brand-600 text-white grid place-items-center text-sm">TP</span>
+        TaskPay
+      </a>
+      <nav class="flex items-center gap-1 text-sm font-medium">
+        <a href="dashboard.html" class="px-3 py-2 rounded-lg hover:bg-slate-100">Home</a>
+        <a href="tasks.html" class="px-3 py-2 rounded-lg hover:bg-slate-100">Tasks</a>
+        <a href="wallet.html" class="px-3 py-2 rounded-lg bg-brand-50 text-brand-700">Wallet</a>
+        <button onclick="TP.logout()" class="px-3 py-2 rounded-lg hover:bg-slate-100 text-slate-500">Logout</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-5 py-8">
+    <h1 class="text-2xl font-bold">Wallet</h1>
+
+    <div class="grid sm:grid-cols-3 gap-4 mt-5">
+      <div class="bg-white rounded-2xl border border-slate-100 p-5">
+        <div class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Available</div>
+        <div id="avail" class="text-2xl font-extrabold mt-1">—</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-100 p-5">
+        <div class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Locked</div>
+        <div id="locked" class="text-2xl font-extrabold mt-1 text-amber-600">—</div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-100 p-5">
+        <div class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Paid out</div>
+        <div id="paid" class="text-2xl font-extrabold mt-1 text-brand-600">—</div>
+      </div>
+    </div>
+
+    <div class="grid lg:grid-cols-2 gap-6 mt-6">
+      <!-- Withdraw form -->
+      <div class="bg-white rounded-2xl border border-slate-100 p-6">
+        <h2 class="font-bold">Request withdrawal</h2>
+        <p class="text-xs text-slate-400 mt-1">Minimum ₦5,000 · paid to your bank after review</p>
+
+        <form id="wdForm" class="mt-4 space-y-3">
+          <div>
+            <label class="text-sm font-medium">Amount (₦)</label>
+            <input id="amount" type="number" min="5000" step="100" required placeholder="5000"
+              class="mt-1 w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label class="text-sm font-medium">Account name</label>
+              <input id="accName" type="text" required maxlength="80"
+                class="mt-1 w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="text-sm font-medium">Account number</label>
+              <input id="accNum" type="text" required minlength="6" maxlength="20"
+                class="mt-1 w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+          </div>
+          <div>
+            <label class="text-sm font-medium">Bank</label>
+            <input id="bank" type="text" required maxlength="80" placeholder="e.g. GTBank, Access, Zenith"
+              class="mt-1 w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <button id="wdBtn" type="submit"
+            class="w-full py-3 rounded-xl bg-brand-600 text-white font-semibold hover:bg-brand-700 disabled:opacity-60">
+            Request withdrawal
+          </button>
+        </form>
+      </div>
+
+      <!-- Withdrawal history -->
+      <div class="bg-white rounded-2xl border border-slate-100 p-6">
+        <h2 class="font-bold">Withdrawal history</h2>
+        <div id="wdList" class="mt-4 divide-y divide-slate-50">
+          <div class="py-6 text-sm text-slate-400 text-center">Loading...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Earnings -->
+    <div class="bg-white rounded-2xl border border-slate-100 mt-6 overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100">
+        <h2 class="font-bold">Earnings history</h2>
+      </div>
+      <div id="earnList" class="divide-y divide-slate-50">
+        <div class="px-6 py-6 text-sm text-slate-400 text-center">Loading...</div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../js/api-config.js"></script>
+  <script src="../js/tp.js"></script>
+  <script>
+    const wdBadge = {
+      pending: "bg-amber-50 text-amber-600",
+      approved: "bg-blue-50 text-blue-600",
+      paid: "bg-brand-50 text-brand-600",
+      rejected: "bg-red-50 text-red-600",
+    };
+    const earnBadge = {
+      locked: "bg-amber-50 text-amber-600",
+      available: "bg-brand-50 text-brand-600",
+      reversed: "bg-red-50 text-red-600",
+    };
+
+    async function refresh() {
+      const [bal, wds, earns] = await Promise.all([
+        TP.api("/wallet/balance"),
+        TP.api("/withdrawals"),
+        TP.api("/wallet/earnings?limit=50"),
+      ]);
+      const b = bal.data;
+      document.getElementById("avail").textContent = TP.naira(b.availableKobo);
+      document.getElementById("locked").textContent = TP.naira(b.lockedKobo);
+      document.getElementById("paid").textContent = TP.naira(b.paidKobo);
+
+      const wdEl = document.getElementById("wdList");
+      const wdItems = wds.data.items;
+      wdEl.innerHTML = wdItems.length
+        ? wdItems.map((w) => `
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-sm font-medium">${TP.naira(w.amountKobo)} <span class="text-slate-400 font-normal">· ${w.bank}</span></div>
+              <div class="text-xs text-slate-400">${w.reference} · ${TP.date(w.createdAt)}${w.status === "rejected" ? " · " + (w.reviewNote || "rejected") : ""}</div>
+            </div>
+            <span class="text-[10px] font-bold px-2 py-1 rounded-full uppercase ${wdBadge[w.status]}">${w.status}</span>
+          </div>`).join("")
+        : '<div class="py-6 text-sm text-slate-400 text-center">No withdrawal requests yet</div>';
+
+      const earnEl = document.getElementById("earnList");
+      const eItems = earns.data.items;
+      earnEl.innerHTML = eItems.length
+        ? eItems.map((e) => `
+          <div class="px-6 py-3.5 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-sm font-medium truncate">${e.description || e.source}</div>
+              <div class="text-xs text-slate-400">${e.status === "locked" ? "Unlocks " + TP.date(e.unlockAt) : e.status === "available" ? "Available now" : "Reversed"} · ${TP.date(e.createdAt)}</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-sm font-bold">${TP.naira(e.amountKobo)}</div>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${earnBadge[e.status] || "bg-slate-100 text-slate-500"}">${e.status}</span>
+            </div>
+          </div>`).join("")
+        : '<div class="px-6 py-8 text-sm text-slate-400 text-center">No earnings yet</div>';
+    }
+
+    document.getElementById("wdForm").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const btn = document.getElementById("wdBtn");
+      const naira = Number(document.getElementById("amount").value);
+      if (naira < 5000) return TP.toast("Minimum withdrawal is ₦5,000", false);
+
+      btn.disabled = true;
+      btn.textContent = "Submitting...";
+      try {
+        const data = await TP.api("/withdrawals", {
+          method: "POST",
+          body: JSON.stringify({
+            amountKobo: Math.round(naira * 100),
+            accountName: document.getElementById("accName").value,
+            accountNumber: document.getElementById("accNum").value,
+            bank: document.getElementById("bank").value,
+          }),
+        });
+        TP.toast(data.message);
+        ev.target.reset();
+        refresh();
+      } catch (err) {
+        TP.toast(err.message, false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Request withdrawal";
+      }
+    });
+
+    (async () => {
+      if (!TP.requireAuth()) return;
+      try { await refresh(); } catch (err) { TP.toast(err.message, false); }
+    })();
+  </script>
+</body>
+</html>

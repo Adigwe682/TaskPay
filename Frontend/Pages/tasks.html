@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task wall — TaskPay</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: { colors: { brand: { 50:'#ecfdf5',100:'#d1fae5',500:'#10b981',600:'#059669',700:'#047857' } } } } };
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800">
+  <div id="toast" class="hidden"></div>
+
+  <header class="bg-white border-b border-slate-100 sticky top-0 z-40">
+    <div class="max-w-5xl mx-auto px-5 h-16 flex items-center justify-between">
+      <a href="dashboard.html" class="flex items-center gap-2 font-bold">
+        <span class="w-8 h-8 rounded-lg bg-brand-600 text-white grid place-items-center text-sm">TP</span>
+        TaskPay
+      </a>
+      <nav class="flex items-center gap-1 text-sm font-medium">
+        <a href="dashboard.html" class="px-3 py-2 rounded-lg hover:bg-slate-100">Home</a>
+        <a href="tasks.html" class="px-3 py-2 rounded-lg bg-brand-50 text-brand-700">Tasks</a>
+        <a href="wallet.html" class="px-3 py-2 rounded-lg hover:bg-slate-100">Wallet</a>
+        <button onclick="TP.logout()" class="px-3 py-2 rounded-lg hover:bg-slate-100 text-slate-500">Logout</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-5 py-8">
+    <h1 class="text-2xl font-bold">Task wall</h1>
+    <p class="text-sm text-slate-500 mt-1">Pick a task, complete it, submit proof. Approved earnings unlock in 31 days.</p>
+
+    <div id="taskList" class="grid md:grid-cols-2 gap-4 mt-6">
+      <div class="md:col-span-2 p-8 text-center text-sm text-slate-400 bg-white rounded-2xl border border-slate-100">Loading tasks...</div>
+    </div>
+  </main>
+
+  <!-- Submit modal -->
+  <div id="modal" class="hidden fixed inset-0 bg-black/40 z-50 grid place-items-center px-5">
+    <div class="bg-white rounded-2xl w-full max-w-lg p-6">
+      <div class="flex items-start justify-between">
+        <div>
+          <h3 id="mTitle" class="font-bold text-lg">Task</h3>
+          <div id="mPayout" class="text-sm text-brand-600 font-semibold mt-0.5"></div>
+        </div>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+      </div>
+
+      <p id="mDesc" class="text-sm text-slate-600 mt-3"></p>
+      <div id="mInstructions" class="text-sm text-slate-600 mt-2 hidden"></div>
+
+      <div class="mt-4">
+        <label class="text-sm font-medium">Your proof <span class="text-slate-400 font-normal">(what you did)</span></label>
+        <textarea id="mProof" rows="3" maxlength="1000"
+          placeholder="Paste your profile link, username, screenshot URL or any evidence..."
+          class="mt-1 w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm"></textarea>
+        <input id="mProofUrl" type="url" maxlength="500" placeholder="Proof link (optional)"
+          class="mt-2 w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm" />
+      </div>
+
+      <div class="flex gap-3 mt-5">
+        <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-slate-200 font-medium text-sm hover:bg-slate-50">Cancel</button>
+        <button id="mSubmit" class="flex-1 py-2.5 rounded-xl bg-brand-600 text-white font-semibold text-sm hover:bg-brand-700 disabled:opacity-60">Submit proof</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api-config.js"></script>
+  <script src="../js/tp.js"></script>
+  <script>
+    let currentTask = null;
+
+    const catBadge = {
+      social: "bg-purple-50 text-purple-600",
+      signup: "bg-blue-50 text-blue-600",
+      survey: "bg-orange-50 text-orange-600",
+      data: "bg-cyan-50 text-cyan-600",
+      test: "bg-rose-50 text-rose-600",
+      other: "bg-slate-100 text-slate-500",
+    };
+
+    async function loadTasks() {
+      try {
+        const data = await TP.api("/tasks");
+        const tasks = data.data.tasks;
+        const el = document.getElementById("taskList");
+
+        if (!tasks.length) {
+          el.innerHTML = '<div class="md:col-span-2 p-10 text-center text-sm text-slate-400 bg-white rounded-2xl border border-slate-100">No tasks right now — check back soon!</div>';
+          return;
+        }
+
+        el.innerHTML = tasks.map((t) => {
+          const done = t.myStatus === "approved";
+          const pending = t.myStatus === "pending";
+          const full = t.full && !done;
+          const locked = done || pending || full || t.status !== "open";
+
+          return `
+          <div class="bg-white rounded-2xl border border-slate-100 p-5 flex flex-col">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${catBadge[t.category] || catBadge.other}">${t.category}</span>
+                <h3 class="font-bold mt-2">${t.title}</h3>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="font-extrabold text-brand-600">${TP.naira(t.payoutKobo)}</div>
+                <div class="text-[10px] text-slate-400">${t.unlockDays}d lock</div>
+              </div>
+            </div>
+            <p class="text-sm text-slate-600 mt-2 flex-1">${t.description}</p>
+            <div class="flex items-center justify-between mt-4">
+              <div class="text-xs text-slate-400">
+                ${t.capacity > 0 ? t.completedCount + "/" + t.capacity + " slots" : "Unlimited slots"}
+              </div>
+              ${done
+                ? '<span class="text-xs font-semibold text-brand-600 bg-brand-50 px-3 py-1.5 rounded-lg">✓ Approved</span>'
+                : pending
+                ? '<span class="text-xs font-semibold text-amber-600 bg-amber-50 px-3 py-1.5 rounded-lg">Awaiting review</span>'
+                : full
+                ? '<span class="text-xs font-semibold text-slate-400 bg-slate-100 px-3 py-1.5 rounded-lg">Full</span>'
+                : t.status !== "open"
+                ? '<span class="text-xs font-semibold text-slate-400 bg-slate-100 px-3 py-1.5 rounded-lg">Paused</span>'
+                : `<button onclick='openModal(${JSON.stringify(t)})' class="text-xs font-semibold text-white bg-brand-600 px-4 py-1.5 rounded-lg hover:bg-brand-700">Start</button>`}
+            </div>
+          </div>`;
+        }).join("");
+      } catch (err) {
+        TP.toast(err.message, false);
+      }
+    }
+
+    function openModal(task) {
+      currentTask = task;
+      document.getElementById("mTitle").textContent = task.title;
+      document.getElementById("mPayout").textContent = TP.naira(task.payoutKobo) + " · unlocks in " + task.unlockDays + " days";
+      document.getElementById("mDesc").textContent = task.description;
+      const ins = document.getElementById("mInstructions");
+      if (task.instructions) {
+        ins.textContent = "Instructions: " + task.instructions;
+        ins.classList.remove("hidden");
+      } else ins.classList.add("hidden");
+      document.getElementById("mProof").value = "";
+      document.getElementById("mProofUrl").value = "";
+      document.getElementById("modal").classList.remove("hidden");
+    }
+
+    function closeModal() {
+      document.getElementById("modal").classList.add("hidden");
+      currentTask = null;
+    }
+
+    document.getElementById("mSubmit").addEventListener("click", async () => {
+      if (!currentTask) return;
+      const btn = document.getElementById("mSubmit");
+      btn.disabled = true;
+      btn.textContent = "Submitting...";
+      try {
+        const data = await TP.api(`/tasks/${currentTask.id}/submit`, {
+          method: "POST",
+          body: JSON.stringify({
+            proofText: document.getElementById("mProof").value,
+            proofUrl: document.getElementById("mProofUrl").value,
+          }),
+        });
+        TP.toast(data.message);
+        closeModal();
+        loadTasks();
+      } catch (err) {
+        TP.toast(err.message, false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Submit proof";
+      }
+    });
+
+    (async () => {
+      if (!TP.requireAuth()) return;
+      await loadTasks();
+    })();
+  </script>
+</body>
+</html>

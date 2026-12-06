@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create account — TaskPay</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: { colors: { brand: { 50:'#ecfdf5',100:'#d1fae5',500:'#10b981',600:'#059669',700:'#047857' } } } } };
+  </script>
+</head>
+<body class="bg-slate-50 min-h-screen grid place-items-center px-5">
+  <div id="toast" class="hidden"></div>
+
+  <div class="w-full max-w-md">
+    <a href="../index.html" class="flex items-center gap-2 font-bold text-lg mb-6 justify-center">
+      <span class="w-8 h-8 rounded-lg bg-brand-600 text-white grid place-items-center text-sm">TP</span>
+      TaskPay
+    </a>
+
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-7">
+      <h1 class="text-xl font-bold">Create your account</h1>
+      <p class="text-sm text-slate-500 mt-1">Free forever — you earn only from tasks you complete</p>
+
+      <form id="regForm" class="mt-6 space-y-4">
+        <div>
+          <label class="text-sm font-medium">Full name</label>
+          <input id="name" type="text" required autocomplete="name" maxlength="80"
+            class="mt-1 w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div>
+          <label class="text-sm font-medium">Email</label>
+          <input id="email" type="email" required autocomplete="email"
+            class="mt-1 w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div>
+          <label class="text-sm font-medium">Password</label>
+          <input id="password" type="password" required minlength="6" autocomplete="new-password"
+            placeholder="At least 6 characters"
+            class="mt-1 w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <button id="btn" type="submit"
+          class="w-full py-3 rounded-xl bg-brand-600 text-white font-semibold hover:bg-brand-700 disabled:opacity-60">
+          Create account
+        </button>
+      </form>
+
+      <p class="text-sm text-slate-500 text-center mt-5">
+        Already registered? <a href="login.html" class="text-brand-600 font-semibold">Log in</a>
+      </p>
+    </div>
+  </div>
+
+  <script src="../js/api-config.js"></script>
+  <script src="../js/tp.js"></script>
+  <script>
+    if (TP.token()) window.location.href = "./dashboard.html";
+
+    document.getElementById("regForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("btn");
+      btn.disabled = true;
+      btn.textContent = "Creating...";
+      try {
+        const data = await TP.api("/auth/register", {
+          method: "POST",
+          body: JSON.stringify({
+            name: document.getElementById("name").value,
+            email: document.getElementById("email").value,
+            password: document.getElementById("password").value,
+          }),
+        });
+        localStorage.setItem("token", data.data.token);
+        localStorage.setItem("user", JSON.stringify(data.data.user));
+        TP.toast("Account created — welcome to TaskPay!");
+        setTimeout(() => (window.location.href = "./dashboard.html"), 600);
+      } catch (err) {
+        TP.toast(err.message, false);
+        btn.disabled = false;
+        btn.textContent = "Create account";
+      }
+    });
+  </script>
+</body>
+</html>
