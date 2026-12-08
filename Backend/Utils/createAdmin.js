@@ -5,7 +5,11 @@ import userModel from "../Model/userModel.js";
 
 // Usage: npm run seed:admin
 const EMAIL = process.env.ADMIN_EMAIL || "admin@taskpay.local";
-const PASSWORD = process.env.ADMIN_PASSWORD || "TaskPayAdmin123!";
+const PASSWORD = process.env.ADMIN_PASSWORD;
+if (!PASSWORD) {
+  console.error("ADMIN_PASSWORD env var is required. Generate one, e.g.:\n  node -e \"console.log(require('crypto').randomBytes(12).toString('base64url'))\"");
+  process.exit(1);
+}
 
 async function main() {
   await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 5000 });
